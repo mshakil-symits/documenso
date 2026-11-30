@@ -2,6 +2,7 @@ import { useAnalytics } from '@documenso/lib/client-only/hooks/use-analytics';
 import { DO_NOT_INVALIDATE_QUERY_ON_MUTATION } from '@documenso/lib/constants/trpc';
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import type { TRecipientActionAuth } from '@documenso/lib/types/document-auth';
+import { filledFieldSaveAction, insertedSignatureValue } from '@documenso/lib/utils/filled-field-save';
 import type { FieldWithSignature } from '@documenso/prisma/types/field-with-signature';
 import { trpc } from '@documenso/trpc/react';
 import type {
@@ -25,6 +26,7 @@ import { useRequiredDocumentSigningAuthContext } from './document-signing-auth-p
 import { DocumentSigningFieldContainer } from './document-signing-field-container';
 import { useRequiredDocumentSigningContext } from './document-signing-provider';
 import { useDocumentSigningRecipientContext } from './document-signing-recipient-provider';
+import { useFieldActionLock } from './use-field-action-lock';
 
 type SignatureFieldState = 'empty' | 'signed-image' | 'signed-text';
 
@@ -74,7 +76,9 @@ export const DocumentSigningSignatureField = ({
 
   const { signature } = field;
 
-  const isLoading = isSignFieldWithTokenLoading || isRemoveSignedFieldWithTokenLoading;
+  const { isBusy, runExclusive } = useFieldActionLock();
+
+  const isLoading = isSignFieldWithTokenLoading || isRemoveSignedFieldWithTokenLoading || isBusy;
 
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [localSignature, setLocalSignature] = useState<string | null>(null);
@@ -104,10 +108,17 @@ export const DocumentSigningSignatureField = ({
    */
   const onDialogSignClick = () => {
     setShowSignatureModal(false);
+    // The new signature is also the one later empty signature fields get; fields already signed keep theirs.
     setProvidedSignature(localSignature);
     onSignatureChanged?.(localSignature);
 
-    if (!localSignature) {
+    const action = filledFieldSaveAction({
+      inserted: field.inserted,
+      current: insertedSignatureValue(signature),
+      next: localSignature,
+    });
+
+    if (!localSignature || action === 'skip') {
       return;
     }
 
@@ -117,9 +128,9 @@ export const DocumentSigningSignatureField = ({
     });
   };
 
-  const onSign = async (authOptions?: TRecipientActionAuth, signature?: string) => {
+  const onSign = runExclusive(async (authOptions?: TRecipientActionAuth, newSignature?: string) => {
     try {
-      const value = signature || providedSignature;
+      const value = newSignature || providedSignature;
 
       if (!value) {
         setShowSignatureModal(true);
@@ -136,6 +147,20 @@ export const DocumentSigningSignatureField = ({
         });
 
         return;
+      }
+
+      // Changing a signed field: the server inserts a field only once, so the old signature goes first.
+      if (field.inserted) {
+        const removePayload: TRemovedSignedFieldWithTokenMutationSchema = {
+          token: recipient.token,
+          fieldId: field.id,
+        };
+
+        if (onUnsignField) {
+          await onUnsignField(removePayload);
+        } else {
+          await removeSignedFieldWithToken(removePayload);
+        }
       }
 
       const payload: TSignFieldWithTokenMutationSchema = {
@@ -175,9 +200,15 @@ export const DocumentSigningSignatureField = ({
         variant: 'destructive',
       });
     }
+  });
+
+  /** A tap on the signed field: the pad opens with its signature, to change or remove it. */
+  const onEdit = () => {
+    setLocalSignature(insertedSignatureValue(signature));
+    setShowSignatureModal(true);
   };
 
-  const onRemove = async () => {
+  const onRemove = runExclusive(async () => {
     try {
       const payload: TRemovedSignedFieldWithTokenMutationSchema = {
         token: recipient.token,
@@ -208,7 +239,7 @@ export const DocumentSigningSignatureField = ({
         variant: 'destructive',
       });
     }
-  };
+  });
 
   useLayoutEffect(() => {
     if (!signatureRef.current || !containerRef.current || !signature?.typedSignature) {
@@ -245,9 +276,10 @@ export const DocumentSigningSignatureField = ({
   return (
     <DocumentSigningFieldContainer
       field={field}
+      loading={isLoading}
       onPreSign={onPreSign}
       onSign={onSign}
-      onRemove={onRemove}
+      onEdit={onEdit}
       type="Signature"
     >
       {isLoading && (
@@ -315,6 +347,20 @@ export const DocumentSigningSignatureField = ({
               >
                 <Trans>Cancel</Trans>
               </Button>
+              {field.inserted && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="flex-1"
+                  onClick={() => {
+                    setShowSignatureModal(false);
+                    setLocalSignature(null);
+                    void onRemove();
+                  }}
+                >
+                  <Trans>Remove</Trans>
+                </Button>
+              )}
               <Button type="button" className="flex-1" disabled={!localSignature} onClick={() => onDialogSignClick()}>
                 <Trans>Sign</Trans>
               </Button>

@@ -3,6 +3,7 @@ import { DO_NOT_INVALIDATE_QUERY_ON_MUTATION } from '@documenso/lib/constants/tr
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import type { TRecipientActionAuth } from '@documenso/lib/types/document-auth';
 import { ZNameFieldMeta } from '@documenso/lib/types/field-meta';
+import { filledFieldSaveAction } from '@documenso/lib/utils/filled-field-save';
 import type { FieldWithSignature } from '@documenso/prisma/types/field-with-signature';
 import { trpc } from '@documenso/trpc/react';
 import type {
@@ -29,6 +30,7 @@ import {
 } from './document-signing-fields';
 import { useRequiredDocumentSigningContext } from './document-signing-provider';
 import { useDocumentSigningRecipientContext } from './document-signing-recipient-provider';
+import { useFieldActionLock } from './use-field-action-lock';
 
 export type DocumentSigningNameFieldProps = {
   field: FieldWithSignature;
@@ -54,7 +56,9 @@ export const DocumentSigningNameField = ({ field, onSignField, onUnsignField }: 
   const { mutateAsync: removeSignedFieldWithToken, isPending: isRemoveSignedFieldWithTokenLoading } =
     trpc.field.removeSignedFieldWithToken.useMutation(DO_NOT_INVALIDATE_QUERY_ON_MUTATION);
 
-  const isLoading = isSignFieldWithTokenLoading || isRemoveSignedFieldWithTokenLoading;
+  const { isBusy, runExclusive } = useFieldActionLock();
+
+  const isLoading = isSignFieldWithTokenLoading || isRemoveSignedFieldWithTokenLoading || isBusy;
 
   const safeFieldMeta = ZNameFieldMeta.safeParse(field.fieldMeta);
   const parsedFieldMeta = safeFieldMeta.success ? safeFieldMeta.data : null;
@@ -76,7 +80,14 @@ export const DocumentSigningNameField = ({ field, onSignField, onUnsignField }: 
    */
   const onDialogSignClick = () => {
     setShowFullNameModal(false);
+    // The new name is also the one later empty name fields get; fields already filled keep theirs.
     setProvidedFullName(localFullName);
+
+    if (
+      filledFieldSaveAction({ inserted: field.inserted, current: field.customText, next: localFullName }) === 'skip'
+    ) {
+      return;
+    }
 
     void executeActionAuthProcedure({
       onReauthFormSubmit: async (authOptions) => await onSign(authOptions, localFullName),
@@ -84,13 +95,27 @@ export const DocumentSigningNameField = ({ field, onSignField, onUnsignField }: 
     });
   };
 
-  const onSign = async (authOptions?: TRecipientActionAuth, name?: string) => {
+  const onSign = runExclusive(async (authOptions?: TRecipientActionAuth, name?: string) => {
     try {
       const value = name || providedFullName || '';
 
       if (!value && !isAssistantMode) {
         setShowFullNameModal(true);
         return;
+      }
+
+      // Changing a filled field: the server inserts a field only once, so the old name goes first.
+      if (field.inserted) {
+        const removePayload: TRemovedSignedFieldWithTokenMutationSchema = {
+          token: recipient.token,
+          fieldId: field.id,
+        };
+
+        if (onUnsignField) {
+          await onUnsignField(removePayload);
+        } else {
+          await removeSignedFieldWithToken(removePayload);
+        }
       }
 
       const payload: TSignFieldWithTokenMutationSchema = {
@@ -133,9 +158,15 @@ export const DocumentSigningNameField = ({ field, onSignField, onUnsignField }: 
         variant: 'destructive',
       });
     }
+  });
+
+  /** A tap on the filled field: the dialog opens with its name, to change or remove it. */
+  const onEdit = () => {
+    setLocalFullName(field.customText);
+    setShowFullNameModal(true);
   };
 
-  const onRemove = async () => {
+  const onRemove = runExclusive(async () => {
     try {
       const payload: TRemovedSignedFieldWithTokenMutationSchema = {
         token: recipient.token,
@@ -166,10 +197,17 @@ export const DocumentSigningNameField = ({ field, onSignField, onUnsignField }: 
         variant: 'destructive',
       });
     }
-  };
+  });
 
   return (
-    <DocumentSigningFieldContainer field={field} onPreSign={onPreSign} onSign={onSign} onRemove={onRemove} type="Name">
+    <DocumentSigningFieldContainer
+      field={field}
+      loading={isLoading}
+      onPreSign={onPreSign}
+      onSign={onSign}
+      onEdit={onEdit}
+      type="Name"
+    >
       {isLoading && <DocumentSigningFieldsLoader />}
 
       {!field.inserted && (
@@ -221,6 +259,21 @@ export const DocumentSigningNameField = ({ field, onSignField, onUnsignField }: 
               >
                 <Trans>Cancel</Trans>
               </Button>
+
+              {field.inserted && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="flex-1"
+                  onClick={() => {
+                    setShowFullNameModal(false);
+                    setLocalFullName('');
+                    void onRemove();
+                  }}
+                >
+                  <Trans>Remove</Trans>
+                </Button>
+              )}
 
               <Button type="button" className="flex-1" disabled={!localFullName} onClick={() => onDialogSignClick()}>
                 <Trans>Sign</Trans>
