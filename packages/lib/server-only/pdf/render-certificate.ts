@@ -21,6 +21,7 @@ import { RECIPIENT_ROLE_SIGNING_REASONS, RECIPIENT_ROLES_DESCRIPTION } from '../
 import type { TDocumentAuditLogBaseSchema } from '../../types/document-audit-logs';
 import { svgToPng } from '../../utils/images/svg-to-png';
 import { ensureFontLibrary } from './helpers';
+import { reportPageScale } from './report-page-scale';
 
 type ColumnWidths = [number, number, number];
 
@@ -723,10 +724,15 @@ export async function renderCertificate({
   hidePoweredBy,
   i18n,
   envelopeOwner,
-  pageWidth,
-  pageHeight,
+  pageWidth: outputWidth,
+  pageHeight: outputHeight,
 }: GenerateCertificateOptions) {
   ensureFontLibrary();
+
+  // Laid out on a Letter-sized copy of an oversized page, then drawn scaled up to fill it (see reportPageScale).
+  const scale = reportPageScale(outputWidth, outputHeight);
+  const pageWidth = outputWidth / scale;
+  const pageHeight = outputHeight / scale;
 
   const minimumMargin = 10;
 
@@ -741,7 +747,7 @@ export async function renderCertificate({
   const columnWidths: ColumnWidths = [columnOneWidth, columnTwoWidth, columnThreeWidth];
 
   // Helper to render a Konva stage to a PNG buffer
-  let stage: Konva.Stage | null = new Konva.Stage({ width: pageWidth, height: pageHeight });
+  let stage: Konva.Stage | null = new Konva.Stage({ width: outputWidth, height: outputHeight });
 
   const maxTableHeight = pageHeight - pageTopMargin - pageBottomMargin;
 
@@ -766,7 +772,7 @@ export async function renderCertificate({
   // Add a table to each page.
   for (const [index, table] of tables.entries()) {
     stage.destroyChildren();
-    const page = new Konva.Layer();
+    const page = new Konva.Layer({ scale: { x: scale, y: scale } });
 
     const group = new Konva.Group();
 
@@ -825,7 +831,7 @@ export async function renderCertificate({
 
   // Need to create an empty page for the QR code if it hasn't been placed yet.
   if (!hidePoweredBy && !isQrPlaced) {
-    const page = new Konva.Layer();
+    const page = new Konva.Layer({ scale: { x: scale, y: scale } });
 
     brandingGroup.setAttrs({
       x: pageWidth - brandingRect.width - margin,

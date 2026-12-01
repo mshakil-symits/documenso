@@ -21,6 +21,7 @@ import type { TDocumentAuditLog } from '../../types/document-audit-logs';
 import { DOCUMENT_AUDIT_LOG_TYPE } from '../../types/document-audit-logs';
 import { formatDocumentAuditLogAction } from '../../utils/document-audit-logs';
 import { ensureFontLibrary } from './helpers';
+import { reportPageScale } from './report-page-scale';
 
 export type AuditLogRecipient = {
   id: number;
@@ -579,19 +580,24 @@ export async function renderAuditLogs({
   envelopeItems,
   recipients,
   auditLogs,
-  pageWidth,
-  pageHeight,
+  pageWidth: outputWidth,
+  pageHeight: outputHeight,
   i18n,
   hidePoweredBy,
 }: GenerateAuditLogsOptions) {
   ensureFontLibrary();
+
+  // Laid out on a Letter-sized copy of an oversized page, then drawn scaled up to fill it (see reportPageScale).
+  const scale = reportPageScale(outputWidth, outputHeight);
+  const pageWidth = outputWidth / scale;
+  const pageHeight = outputHeight / scale;
 
   const minimumMargin = 10;
 
   const contentWidth = Math.min(pageWidth - minimumMargin * 2, contentMaxWidth);
   const margin = (pageWidth - contentWidth) / 2;
 
-  let stage: Konva.Stage | null = new Konva.Stage({ width: pageWidth, height: pageHeight });
+  let stage: Konva.Stage | null = new Konva.Stage({ width: outputWidth, height: outputHeight });
 
   const overviewCard = renderOverviewCard({
     envelope,
@@ -629,7 +635,7 @@ export async function renderAuditLogs({
   // Render each page group to PDF
   for (const [index, pageGroup] of pageGroups.entries()) {
     stage.destroyChildren();
-    const page = new Konva.Layer();
+    const page = new Konva.Layer({ scale: { x: scale, y: scale } });
 
     const footerText = new Konva.Text({
       x: margin,
@@ -645,12 +651,14 @@ export async function renderAuditLogs({
 
     // Add branding on the last page if there is space.
     if (index === pageGroups.length - 1 && !hidePoweredBy) {
-      const remainingHeight = pageHeight - pageGroup.getClientRect().height - pageBottomMargin;
+      // Measured in the layer's own (unscaled) units: the group is already on the scaled-up layer.
+      const contentHeight = pageGroup.getClientRect({ relativeTo: page }).height;
+      const remainingHeight = pageHeight - contentHeight - pageBottomMargin;
 
       if (brandingRect.height + brandingTopPadding <= remainingHeight) {
         brandingGroup.setAttrs({
           x: pageWidth - brandingRect.width - margin,
-          y: pageGroup.getClientRect().height + brandingTopPadding,
+          y: contentHeight + brandingTopPadding,
         } satisfies Partial<Konva.GroupConfig>);
 
         page.add(brandingGroup);
@@ -669,7 +677,7 @@ export async function renderAuditLogs({
   // Need to create an empty page for the branding if it hasn't been placed yet.
   if (!hidePoweredBy && !isBrandingPlaced) {
     stage.destroyChildren();
-    const page = new Konva.Layer();
+    const page = new Konva.Layer({ scale: { x: scale, y: scale } });
 
     brandingGroup.setAttrs({
       x: pageWidth - brandingRect.width - margin,
