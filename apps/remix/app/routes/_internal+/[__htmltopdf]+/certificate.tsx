@@ -22,8 +22,6 @@ import { match } from 'ts-pattern';
 import { UAParser } from 'ua-parser-js';
 import { renderSVG } from 'uqr';
 
-import { BrandingLogo } from '~/components/general/branding-logo';
-
 import type { Route } from './+types/certificate';
 
 const FRIENDLY_SIGNING_REASONS = {
@@ -377,10 +375,8 @@ export default function SigningCertificate({ loaderData }: Route.ComponentProps)
           </div>
 
           <div className="flex items-end justify-end gap-x-4">
-            <p className="flex-shrink-0 font-medium text-sm print:text-xs">
-              {_(msg`Signing certificate provided by`)}:
-            </p>
-            <BrandingLogo className="max-h-6 print:max-h-4" />
+            <p className="flex-shrink-0 font-medium text-sm print:text-xs">{_(msg`Powered by`)}</p>
+            <img src="/static/engyj/logo-light.png" alt="Engyj" className="h-10 w-auto print:h-8" draggable={false} />
           </div>
         </div>
       )}

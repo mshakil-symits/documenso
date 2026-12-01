@@ -437,12 +437,23 @@ const renderRow = (options: RenderRowOptions) => {
   return rowGroup;
 };
 
-const renderBranding = () => {
+const renderBranding = (i18n: I18n) => {
   const branding = new Konva.Group();
 
-  const brandingHeight = 16;
+  // The Engyj mark is near-square with its wordmark underneath, so it needs more height than a one-line logo.
+  const brandingHeight = 28;
 
-  const logoPath = path.join(process.cwd(), 'public/static/logo.png');
+  const text = new Konva.Text({
+    x: 0,
+    verticalAlign: 'middle',
+    text: i18n._(msg`Powered by`),
+    fontStyle: fontMedium,
+    fontFamily: 'Inter',
+    fontSize: textSm,
+    height: brandingHeight,
+  });
+
+  const logoPath = path.join(process.cwd(), 'public/static/engyj/logo-light.png');
   const logo = fs.readFileSync(logoPath);
 
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
@@ -452,8 +463,10 @@ const renderBranding = () => {
     image: img,
     height: brandingHeight,
     width: brandingHeight * (img.width / img.height),
+    x: text.width() + 8,
   });
 
+  branding.add(text);
   branding.add(brandingImage);
   return branding;
 };
@@ -605,7 +618,7 @@ export async function renderAuditLogs({
     overviewCard,
   });
 
-  const brandingGroup = renderBranding();
+  const brandingGroup = renderBranding(i18n);
   const brandingRect = brandingGroup.getClientRect();
   const brandingTopPadding = 24;
 
