@@ -4,6 +4,7 @@ import { DO_NOT_INVALIDATE_QUERY_ON_MUTATION } from '@documenso/lib/constants/tr
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import type { TRecipientActionAuth } from '@documenso/lib/types/document-auth';
 import { ZTextFieldMeta } from '@documenso/lib/types/field-meta';
+import { fieldLabelHidden } from '@documenso/lib/utils/field-label';
 import {
   formatTextForDisplay,
   splitTextFieldErrors,
@@ -264,11 +265,13 @@ export const DocumentSigningTextField = ({ field, onSignField, onUnsignField }: 
   const textDisplay = parsedField?.text;
 
   const fieldDisplayName = labelDisplay ? labelDisplay : textDisplay;
+  // A hidden label shows an empty box and no placeholder; a date's format hint stays, it says what to type.
+  const labelHidden = fieldLabelHidden(field.fieldMeta);
   const inputType = parsedFieldMeta ? textInputTypeFor(parsedFieldMeta) : 'textarea';
-  const dateFormatHint =
-    parsedFieldMeta?.dateFormat && ['date', 'time', 'datetime'].includes(parsedFieldMeta.inputKind ?? '')
-      ? parsedFieldMeta.dateFormat
-      : _(msg`Enter your text here`);
+  const hasDateFormat = Boolean(
+    parsedFieldMeta?.dateFormat && ['date', 'time', 'datetime'].includes(parsedFieldMeta.inputKind ?? ''),
+  );
+  const dateFormatHint = hasDateFormat ? (parsedFieldMeta?.dateFormat ?? '') : _(msg`Enter your text here`);
   const charactersRemaining = (parsedFieldMeta?.characterLimit ?? 0) - (localText.length ?? 0);
 
   return (
@@ -283,7 +286,9 @@ export const DocumentSigningTextField = ({ field, onSignField, onUnsignField }: 
       {isLoading && <DocumentSigningFieldsLoader />}
 
       {!field.inserted && (
-        <DocumentSigningFieldsUninserted>{fieldDisplayName || <Trans>Text</Trans>}</DocumentSigningFieldsUninserted>
+        <DocumentSigningFieldsUninserted>
+          {labelHidden ? null : fieldDisplayName || <Trans>Text</Trans>}
+        </DocumentSigningFieldsUninserted>
       )}
 
       {field.inserted && (
@@ -300,7 +305,7 @@ export const DocumentSigningTextField = ({ field, onSignField, onUnsignField }: 
             {inputType === 'textarea' ? (
               <Textarea
                 id="custom-text"
-                placeholder={parsedFieldMeta?.placeholder || _(msg`Enter your text here`)}
+                placeholder={labelHidden ? '' : parsedFieldMeta?.placeholder || _(msg`Enter your text here`)}
                 className={cn('mt-2 w-full rounded-md text-base md:text-base', {
                   'border-2 border-red-300 text-left ring-2 ring-red-200 ring-offset-2 ring-offset-red-200 focus-visible:border-red-400 focus-visible:ring-4 focus-visible:ring-red-200 focus-visible:ring-offset-2 focus-visible:ring-offset-red-200':
                     userInputHasErrors,
@@ -315,7 +320,9 @@ export const DocumentSigningTextField = ({ field, onSignField, onUnsignField }: 
                 id="custom-text"
                 type={inputType}
                 inputMode={parsedFieldMeta?.inputKind === 'credit_card' ? 'numeric' : undefined}
-                placeholder={parsedFieldMeta?.placeholder || dateFormatHint}
+                placeholder={
+                  labelHidden ? (hasDateFormat ? dateFormatHint : '') : parsedFieldMeta?.placeholder || dateFormatHint
+                }
                 className={cn('mt-2 h-12 w-full rounded-md text-base md:text-base', {
                   'border-2 border-red-300 text-left ring-2 ring-red-200 ring-offset-2 ring-offset-red-200 focus-visible:border-red-400 focus-visible:ring-4 focus-visible:ring-red-200 focus-visible:ring-offset-2 focus-visible:ring-offset-red-200':
                     userInputHasErrors,

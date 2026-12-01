@@ -4,6 +4,7 @@ import { DO_NOT_INVALIDATE_QUERY_ON_MUTATION } from '@documenso/lib/constants/tr
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import type { TRecipientActionAuth } from '@documenso/lib/types/document-auth';
 import { ZNumberFieldMeta } from '@documenso/lib/types/field-meta';
+import { fieldLabelHidden } from '@documenso/lib/utils/field-label';
 import type { FieldWithSignature } from '@documenso/prisma/types/field-with-signature';
 import { trpc } from '@documenso/trpc/react';
 import type {
@@ -279,7 +280,11 @@ export const DocumentSigningNumberField = ({ field, onSignField, onUnsignField }
     >
       {isLoading && <DocumentSigningFieldsLoader />}
 
-      {!field.inserted && <DocumentSigningFieldsUninserted>{fieldDisplayName}</DocumentSigningFieldsUninserted>}
+      {!field.inserted && (
+        <DocumentSigningFieldsUninserted>
+          {fieldLabelHidden(field.fieldMeta) ? null : fieldDisplayName}
+        </DocumentSigningFieldsUninserted>
+      )}
 
       {field.inserted && (
         <DocumentSigningFieldsInserted textAlign={parsedFieldMeta?.textAlign}>
@@ -294,7 +299,7 @@ export const DocumentSigningNumberField = ({ field, onSignField, onUnsignField }
           <div>
             <Input
               type="text"
-              placeholder={parsedFieldMeta?.placeholder ?? ''}
+              placeholder={fieldLabelHidden(field.fieldMeta) ? '' : (parsedFieldMeta?.placeholder ?? '')}
               className={cn('mt-2 w-full rounded-md', {
                 'border-2 border-red-300 ring-2 ring-red-200 ring-offset-2 ring-offset-red-200 focus-visible:border-red-400 focus-visible:ring-4 focus-visible:ring-red-200 focus-visible:ring-offset-2 focus-visible:ring-offset-red-200':
                   userInputHasErrors,

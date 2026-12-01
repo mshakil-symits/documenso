@@ -3,6 +3,7 @@ import { DO_NOT_INVALIDATE_QUERY_ON_MUTATION } from '@documenso/lib/constants/tr
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import type { TRecipientActionAuth } from '@documenso/lib/types/document-auth';
 import { ZDropdownFieldMeta } from '@documenso/lib/types/field-meta';
+import { fieldLabelHidden } from '@documenso/lib/utils/field-label';
 import type { FieldWithSignatureAndFieldMeta } from '@documenso/prisma/types/field-with-signature-and-fieldmeta';
 import { trpc } from '@documenso/trpc/react';
 import type {
@@ -188,7 +189,10 @@ export const DocumentSigningDropdownField = ({
               <SelectTrigger
                 className={cn('z-10 h-full w-full border-none text-foreground ring-0 focus:border-none focus:ring-0')}
               >
-                <SelectValue className="text-[clamp(0.425rem,25cqw,0.825rem)]" placeholder={`${_(msg`Select`)}`} />
+                <SelectValue
+                  className="text-[clamp(0.425rem,25cqw,0.825rem)]"
+                  placeholder={fieldLabelHidden(field.fieldMeta) ? '' : `${_(msg`Select`)}`}
+                />
               </SelectTrigger>
               <SelectContent className="w-full ring-0 focus:ring-0" position="popper">
                 {parsedFieldMeta?.values?.map((item, index) => (

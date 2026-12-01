@@ -1,6 +1,7 @@
 import { PDF_VIEWER_PAGE_SELECTOR } from '@documenso/lib/constants/pdf-viewer';
 import type { TRecipientActionAuth } from '@documenso/lib/types/document-auth';
 import { ZFieldMetaSchema } from '@documenso/lib/types/field-meta';
+import { fieldLabelHidden } from '@documenso/lib/utils/field-label';
 import type { FieldWithSignature } from '@documenso/prisma/types/field-with-signature';
 import { FieldRootContainer } from '@documenso/ui/components/field/field';
 import { getRecipientColorStyles } from '@documenso/ui/lib/recipient-colors';
@@ -175,9 +176,11 @@ export const DocumentSigningFieldContainer = ({
         </Tooltip>
       )}
 
-      {(field.type === FieldType.RADIO || field.type === FieldType.CHECKBOX) && field.fieldMeta?.label && (
-        <FieldLabelChip label={field.fieldMeta.label} page={field.page} inserted={field.inserted} />
-      )}
+      {(field.type === FieldType.RADIO || field.type === FieldType.CHECKBOX) &&
+        field.fieldMeta?.label &&
+        !fieldLabelHidden(field.fieldMeta) && (
+          <FieldLabelChip label={field.fieldMeta.label} page={field.page} inserted={field.inserted} />
+        )}
 
       {children}
     </FieldRootContainer>

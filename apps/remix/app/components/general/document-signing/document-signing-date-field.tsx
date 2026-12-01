@@ -5,6 +5,7 @@ import { DO_NOT_INVALIDATE_QUERY_ON_MUTATION } from '@documenso/lib/constants/tr
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import type { TRecipientActionAuth } from '@documenso/lib/types/document-auth';
 import { ZDateFieldMeta } from '@documenso/lib/types/field-meta';
+import { fieldLabelHidden } from '@documenso/lib/utils/field-label';
 import type { FieldWithSignature } from '@documenso/prisma/types/field-with-signature';
 import { trpc } from '@documenso/trpc/react';
 import type {
@@ -151,7 +152,7 @@ export const DocumentSigningDateField = ({
         </div>
       )}
 
-      {!field.inserted && (
+      {!field.inserted && !fieldLabelHidden(field.fieldMeta) && (
         <p className="text-[clamp(0.425rem,25cqw,0.825rem)] text-foreground duration-200 group-hover:text-primary group-hover:text-recipient-green">
           <Trans>Date</Trans>
         </p>
