@@ -88,6 +88,8 @@ const ZFieldMetaFontFamily = z
 export const ZBaseFieldMeta = z.object({
   label: z.string().optional(),
   placeholder: z.string().optional(),
+  /** engyj: show the box only - no label or type name on the page, no placeholder in its input. */
+  hideLabel: z.boolean().optional(),
   required: z.boolean().optional(),
   readOnly: z.boolean().optional(),
   fontSize: z.number().min(8).max(96).default(DEFAULT_FIELD_FONT_SIZE).optional(),
@@ -143,6 +145,9 @@ export const ZTextFieldInputKind = z.enum([
   'pattern',
   'zip',
   'credit_card',
+  'routing_number',
+  'bank_account',
+  'ein',
 ]);
 
 export type TTextFieldInputKind = z.infer<typeof ZTextFieldInputKind>;

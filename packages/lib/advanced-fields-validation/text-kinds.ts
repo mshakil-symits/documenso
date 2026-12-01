@@ -161,6 +161,94 @@ const normaliseCardNumber = (value: string): NormalisedTextValue => {
   return passesLuhn(digits) ? { ok: true, value: digits } : { ok: false, error: CARD_MISTYPED };
 };
 
+// US bank routing numbers (ABA), bank account numbers and EINs. Mirrors engyj-document's lib/bankNumbers.ts and
+// App\Support\BankNumbers - keep the three alike.
+const ROUTING_INVALID = 'Enter a valid 9-digit routing number.';
+const ROUTING_MISTYPED = 'Check the routing number, it looks mistyped.';
+const ACCOUNT_INVALID = 'Enter a bank account number of 4 to 17 digits.';
+const EIN_INVALID = 'Enter a valid EIN, e.g. 12-3456789.';
+
+// The first two digits the IRS gives out for EINs
+const EIN_PREFIXES = new Set([
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  27,
+  ...Array.from({ length: 19 }, (_, i) => 30 + i),
+  ...Array.from({ length: 19 }, (_, i) => 50 + i),
+  71,
+  72,
+  73,
+  74,
+  75,
+  76,
+  77,
+  80,
+  81,
+  82,
+  83,
+  84,
+  85,
+  86,
+  87,
+  88,
+  90,
+  91,
+  92,
+  93,
+  94,
+  95,
+  98,
+  99,
+]);
+
+const normaliseRoutingNumber = (value: string): NormalisedTextValue => {
+  const digits = value.replace(/[\s-]/g, '');
+  const prefix = Number(digits.slice(0, 2));
+  // Federal Reserve districts (00-12), thrifts (21-32), electronic (61-72), traveler's checks (80)
+  const prefixOk = prefix <= 12 || (prefix >= 21 && prefix <= 32) || (prefix >= 61 && prefix <= 72) || prefix === 80;
+
+  if (!/^\d{9}$/.test(digits) || /^0+$/.test(digits) || !prefixOk) {
+    return { ok: false, error: ROUTING_INVALID };
+  }
+
+  const n = (i: number) => Number(digits[i]);
+  const sum = 3 * (n(0) + n(3) + n(6)) + 7 * (n(1) + n(4) + n(7)) + (n(2) + n(5) + n(8));
+
+  return sum % 10 === 0 ? { ok: true, value: digits } : { ok: false, error: ROUTING_MISTYPED };
+};
+
+const normaliseBankAccount = (value: string): NormalisedTextValue => {
+  const digits = value.replace(/[\s-]/g, '');
+
+  return /^\d{4,17}$/.test(digits) ? { ok: true, value: digits } : { ok: false, error: ACCOUNT_INVALID };
+};
+
+const normaliseEin = (value: string): NormalisedTextValue => {
+  const digits = value.replace(/[\s-]/g, '');
+
+  return /^\d{9}$/.test(digits) && EIN_PREFIXES.has(Number(digits.slice(0, 2)))
+    ? { ok: true, value: `${digits.slice(0, 2)}-${digits.slice(2)}` }
+    : { ok: false, error: EIN_INVALID };
+};
+
 const applyKind = (value: string, meta: TTextFieldMeta): NormalisedTextValue => {
   switch (meta.inputKind) {
     case 'email':
@@ -181,6 +269,12 @@ const applyKind = (value: string, meta: TTextFieldMeta): NormalisedTextValue => 
       return normaliseZip(value);
     case 'credit_card':
       return normaliseCardNumber(value);
+    case 'routing_number':
+      return normaliseRoutingNumber(value);
+    case 'bank_account':
+      return normaliseBankAccount(value);
+    case 'ein':
+      return normaliseEin(value);
     default:
       return { ok: true, value };
   }

@@ -1,6 +1,10 @@
 import { validateTextField } from '@documenso/lib/advanced-fields-validation/validate-text';
 import type { TTextFieldMeta } from '@documenso/lib/types/field-meta';
-import { splitTextFieldErrors, textInputTypeFor } from '@documenso/lib/utils/field-signing/text-field';
+import {
+  numericKeypadFor,
+  splitTextFieldErrors,
+  textInputTypeFor,
+} from '@documenso/lib/utils/field-signing/text-field';
 import { cn } from '@documenso/ui/lib/utils';
 import { Button } from '@documenso/ui/primitives/button';
 import {
@@ -154,7 +158,7 @@ export const SignFieldTextDialog = createCallable<SignFieldTextDialogProps, Sign
                             <Input
                               id="custom-text"
                               type={inputType}
-                              inputMode={fieldMeta?.inputKind === 'credit_card' ? 'numeric' : undefined}
+                              inputMode={numericKeypadFor(fieldMeta)}
                               placeholder={fieldMeta?.placeholder ?? t`Enter your text here`}
                               className={cn('h-12 w-full rounded-md text-base md:text-base', {
                                 [ERROR_CLASSES]: fieldState.error,

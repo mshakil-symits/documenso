@@ -7,6 +7,7 @@ import { ZTextFieldMeta } from '@documenso/lib/types/field-meta';
 import { fieldLabelHidden } from '@documenso/lib/utils/field-label';
 import {
   formatTextForDisplay,
+  numericKeypadFor,
   splitTextFieldErrors,
   textInputTypeFor,
 } from '@documenso/lib/utils/field-signing/text-field';
@@ -319,7 +320,7 @@ export const DocumentSigningTextField = ({ field, onSignField, onUnsignField }: 
               <Input
                 id="custom-text"
                 type={inputType}
-                inputMode={parsedFieldMeta?.inputKind === 'credit_card' ? 'numeric' : undefined}
+                inputMode={numericKeypadFor(parsedFieldMeta)}
                 placeholder={
                   labelHidden ? (hasDateFormat ? dateFormatHint : '') : parsedFieldMeta?.placeholder || dateFormatHint
                 }

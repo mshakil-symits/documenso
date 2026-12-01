@@ -31,6 +31,9 @@ describe('normaliseTextValue', () => {
       'pattern',
       'zip',
       'credit_card',
+      'routing_number',
+      'bank_account',
+      'ein',
     ] as const) {
       expect(ok('', { inputKind, pattern: '^a$' })).toBe('');
     }
@@ -232,6 +235,39 @@ describe('textFieldValueToStore', () => {
 
   it('leaves a plain field untouched, spaces included', () => {
     expect(textFieldValueToStore('  keep  ', meta({}))).toBe('  keep  ');
+  });
+});
+
+describe('routing number, bank account and EIN kinds', () => {
+  const ROUTING_INVALID = 'ERROR: Enter a valid 9-digit routing number.';
+  const ROUTING_MISTYPED = 'ERROR: Check the routing number, it looks mistyped.';
+  const ACCOUNT_INVALID = 'ERROR: Enter a bank account number of 4 to 17 digits.';
+  const EIN_INVALID = 'ERROR: Enter a valid EIN, e.g. 12-3456789.';
+
+  it('stores a routing number as its 9 digits', () => {
+    expect(ok('021 000 021', { inputKind: 'routing_number' })).toBe('021000021');
+    expect(ok('011000015', { inputKind: 'routing_number' })).toBe('011000015');
+  });
+
+  it('says a routing number failing the checksum looks mistyped, and refuses a malformed one', () => {
+    expect(ok('021000022', { inputKind: 'routing_number' })).toBe(ROUTING_MISTYPED);
+    for (const value of ['02100002', '000000000', '991000021']) {
+      expect(ok(value, { inputKind: 'routing_number' })).toBe(ROUTING_INVALID);
+    }
+  });
+
+  it('stores a bank account number as its digits, leading zeros kept', () => {
+    expect(ok('0001-234', { inputKind: 'bank_account' })).toBe('0001234');
+    for (const value of ['123', '123456789012345678', '12ab34']) {
+      expect(ok(value, { inputKind: 'bank_account' })).toBe(ACCOUNT_INVALID);
+    }
+  });
+
+  it('stores an EIN with its dash and refuses an unused prefix', () => {
+    expect(ok('123456789', { inputKind: 'ein' })).toBe('12-3456789');
+    expect(ok('12 3456789', { inputKind: 'ein' })).toBe('12-3456789');
+    expect(ok('07-1234567', { inputKind: 'ein' })).toBe(EIN_INVALID);
+    expect(ok('12-345678', { inputKind: 'ein' })).toBe(EIN_INVALID);
   });
 });
 

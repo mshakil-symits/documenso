@@ -49,6 +49,12 @@ export const formatTextForDisplay = (value: string, meta: TTextFieldMeta): strin
  * exactly what is stored (a date only in yyyy-MM-dd, a time only in HH:mm), a text box for the other kinds, and the
  * textarea of a plain or multiline field.
  */
+const DIGIT_KINDS: ReadonlySet<string> = new Set(['credit_card', 'routing_number', 'bank_account', 'ein']);
+
+/** The phone keypad for a kind whose value is digits (a card, routing or account number, an EIN); the default keyboard otherwise. */
+export const numericKeypadFor = (meta: Pick<TTextFieldMeta, 'inputKind'> | undefined | null): 'numeric' | undefined =>
+  meta?.inputKind && DIGIT_KINDS.has(meta.inputKind) ? 'numeric' : undefined;
+
 export const textInputTypeFor = (meta: TTextFieldMeta): TextInputType => {
   if (meta.multiline || !meta.inputKind || meta.inputKind === 'text') {
     return 'textarea';

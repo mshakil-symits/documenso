@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TTextFieldMeta } from '../../types/field-meta';
-import { dateFormatsFor, formatTextForDisplay, splitTextFieldErrors, textInputTypeFor } from './text-field';
+import {
+  dateFormatsFor,
+  formatTextForDisplay,
+  numericKeypadFor,
+  splitTextFieldErrors,
+  textInputTypeFor,
+} from './text-field';
 
 const meta = (extra: Partial<TTextFieldMeta>): TTextFieldMeta => ({ type: 'text', ...extra });
 
@@ -87,5 +93,15 @@ describe('dateFormatsFor', () => {
 
   it('offers time-only formats for a time', () => {
     expect(dateFormatsFor('time')).toEqual(['HH:mm', 'hh:mm a']);
+  });
+});
+
+describe('numericKeypadFor', () => {
+  it('asks for a number keypad on the digit kinds only', () => {
+    for (const inputKind of ['credit_card', 'routing_number', 'bank_account', 'ein'] as const) {
+      expect(numericKeypadFor({ type: 'text', inputKind })).toBe('numeric');
+    }
+    expect(numericKeypadFor({ type: 'text', inputKind: 'email' })).toBeUndefined();
+    expect(numericKeypadFor({ type: 'text' })).toBeUndefined();
   });
 });
